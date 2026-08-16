@@ -1,0 +1,186 @@
+﻿#define no_init_all deprecated
+#include "IGBoost.h"
+#include <iostream>
+
+#include "backends/imgui_impl_sdl3.h"
+#include "backends/imgui_impl_opengl3.h"
+
+#include "SDL3/SDL.h"
+#include "SDL3/SDL_opengl.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <GL/gl.h>
+#include <tchar.h>
+
+using namespace std;
+using namespace IGBoost;
+
+SDL_Window* gWindow = nullptr;
+SDL_GLContext gGLContext = nullptr;
+ImGuiContext*  guiContext = nullptr;
+ImFont* fontNub = nullptr, *fontUI = nullptr;
+ImVec2 initWindowsSize, currentWindowsSize;
+
+
+int ImGuiInit_SDLOGL3() {
+	// Setup SDL
+	// [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit() function]
+	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+	{
+		printf("Error: SDL_Init(): %s\n", SDL_GetError());
+		return 1;
+	}
+
+	// GL 3.0 + GLSL 130
+	const char* glsl_version = "#version 130";
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+
+	// Create window with graphics context
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+	float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+	SDL_WindowFlags window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	currentWindowsSize = initWindowsSize = ImVec2(trunc(850 / main_scale), trunc(770 / main_scale));
+	gWindow = SDL_CreateWindow("Demo", (int)initWindowsSize.x, (int)initWindowsSize.y, window_flags);
+	if (gWindow == nullptr)
+	{
+		printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
+		return 1;
+	}
+	gGLContext = SDL_GL_CreateContext(gWindow);
+	if (gGLContext == nullptr)
+	{
+		printf("Error: SDL_GL_CreateContext(): %s\n", SDL_GetError());
+		return 1;
+	}
+
+	SDL_GL_MakeCurrent(gWindow, gGLContext);
+	SDL_GL_SetSwapInterval(1); // Enable vsync
+	SDL_SetWindowPosition(gWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+	SDL_ShowWindow(gWindow);
+
+	// Setup Dear ImGui context
+	IMGUI_CHECKVERSION();
+	guiContext = ImGui::CreateContext();
+	ImGuiIO& io = ImGui::GetIO(); //(void)io;
+	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
+	//io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
+
+	//io.Fonts->AddFontDefaultVector();
+	fontUI = io.Fonts->AddFontFromFileTTF("D:\\ADT\\workspace\\guitest\\Flight3\\Release\\DMSans.ttf");
+	fontNub = io.Fonts->AddFontFromFileTTF("D:\\ADT\\workspace\\guitest\\Flight3\\Release\\RobotoCondensed.ttf");
+
+
+
+	// Setup Dear ImGui style
+	//ImGui::StyleColorsDark();
+	ImGui::StyleColorsLight();
+
+	// Setup scaling
+	ImGuiStyle& style = ImGui::GetStyle();
+	style.ScaleAllSizes(main_scale);        // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
+	style.FontScaleDpi = main_scale;        // Set initial font scale. (in docking branch: using io.ConfigDpiScaleFonts=true automatically overrides this for every window depending on the current monitor)
+	style.FontSizeBase = 16.0f;
+
+	// Setup Platform/Renderer backends
+	ImGui_ImplSDL3_InitForOpenGL(gWindow, gGLContext);
+	ImGui_ImplOpenGL3_Init(glsl_version);
+
+	glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
+
+	return 0;
+}
+
+#pragma comment(linker, "/SUBSYSTEM:windows /ENTRY:mainCRTStartup")
+int main() {
+	ImGuiInit_SDLOGL3();
+	ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+	ImGuiIO& io = ImGui::GetIO();
+
+	AsyncRespond<std::string> rb(
+		[](IGBoost::RBaseObject *obj) {
+		std::this_thread::sleep_for(std::chrono::seconds(2));
+		return std::string("Delayed hello!");
+	});
+
+	HorizontalLayouter testLine1({
+		SingleElement([](const ImVec2) {
+			ImGui::Text("Hello 1");  }, []() { return ImVec2(85,-1);  }
+		).make(),
+		SingleElement([](const ImVec2) {
+			ImGui::Bullet();
+			ImGui::Text("??J?");
+			},
+			[]() { return ImVec2(88,-1); }
+		).make(),
+		SingleElement([](const ImVec2) {
+			ImGui::SetNextItemWidth(135);
+			ImGui::Button("Hello 1");
+
+			},[]() {
+				return ImVec2(180,-1);
+			}
+		).make(),
+		}, {});
+
+    std::cout << "Hello World!\n";
+
+	bool done = false;
+	while (!done) {
+		if (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_MINIMIZED) {
+			SDL_Delay(65);
+		}
+		else {
+			SDL_Delay(25);
+		}
+		SDL_Rect gRect;
+		SDL_GetWindowSafeArea(gWindow, &gRect);
+
+		SDL_Event event;
+		while (SDL_PollEvent(&event))
+		{
+			ImGui_ImplSDL3_ProcessEvent(&event);
+			if (event.type == SDL_EVENT_QUIT)
+				done = true;
+			if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(gWindow))
+				done = true;
+			if (event.type == SDL_EVENT_WINDOW_RESIZED) {
+				currentWindowsSize = ImVec2((float)event.window.data1, (float)event.window.data2);
+			}
+		}
+
+
+		// Start the Dear ImGui frame
+		ImGui_ImplOpenGL3_NewFrame();
+		ImGui_ImplSDL3_NewFrame();
+		ImGui::NewFrame();
+
+		testLine1.render();
+
+		// Rendering
+		ImGui::Render();
+		glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
+		glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w, clear_color.w);
+		glClear(GL_COLOR_BUFFER_BIT);
+		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+		SDL_GL_SwapWindow(gWindow);
+	}
+
+	// Cleanup
+	// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
+	ImGui_ImplOpenGL3_Shutdown();
+	ImGui_ImplSDL3_Shutdown();
+	ImGui::DestroyContext();
+
+	SDL_GL_DestroyContext(gGLContext);
+	SDL_DestroyWindow(gWindow);
+	SDL_Quit();
+	return 0;
+}
