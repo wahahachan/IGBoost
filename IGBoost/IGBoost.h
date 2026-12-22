@@ -14,16 +14,10 @@ namespace IGBoost {
 
 	using namespace std;
 
-	ImVec2 stdSizeEstimator() {
-		static ImGuiContext*  g = ImGui::GetCurrentContext();
-		static ImGuiWindow* w = g->CurrentWindow;
-		float avw = g->NextItemData.HasFlags & ImGuiNextItemDataFlags_HasWidth ? g->NextItemData.Width : w->DC.ItemWidth;
-		return ImVec2(avw, -1);
-	}
-
-	ImVec2 stdSizeUnknown() {
-		return ImVec2(-1, -1);
-	}
+	ImVec2 stdSizeEstimator(const ImVec2&);
+	ImVec2 stdSizeUnknown(const ImVec2&);
+	function<ImVec2(const ImVec2&)> constSizeEstimator(float w, float h);
+	function<ImVec2(const ImVec2&)> constSizeEstimator(const ImVec2&);
 
 	enum ElementScaleSpecial {
 		ElementScaleUnknown = -1,
@@ -31,32 +25,41 @@ namespace IGBoost {
 		ElementScaleExtend = -3,
 	};
 
+	enum Anchor {
+		TopLeft = 1,
+		TopRight,
+		BottomLeft,
+		BottomRight,
+	};
+
 	const float FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK = 10.0;
 
-	function<void(const ImVec2&)> RSpacingFunc = [](const ImVec2&) {  ImGui::Spacing(); };
+	//function<void(const ImVec2&)> RSpacingFunc = [](const ImVec2&) {  ImGui::Spacing(); };
 
 	class RBaseObject {
 	public:
 		RBaseObject() = default;
 		virtual ~RBaseObject() {}
-		virtual inline ImVec2 estimateSize() const = 0;
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect) const = 0;
 		virtual void render(const ImVec2 &rect) = 0;
 		virtual RBaseObject* make() const & = 0;
 		virtual RBaseObject* make() && = 0;
 		virtual void release() = 0;
+
+		static int _acting_id_base;
 	};
 
 	template <typename T>
 	class RObject : public RBaseObject {
+	protected:
+		int _acting_id;
 	public:
-		using RBaseObject::RBaseObject;
+		RObject() : _acting_id(RBaseObject::_acting_id_base++) {}
 		virtual ~RObject() {}
 
-		virtual inline ImVec2 estimateSize() const override {
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
 			return ImVec2(-1, -1);
 		}
-
-		//virtual void render(const ImVec2 &rect) const = 0;
 
 		virtual RBaseObject* make() const & override {
 			return new T(static_cast<const T&>(*this));
@@ -76,7 +79,7 @@ namespace IGBoost {
 		static RBaseObject* create() {
 			return new BlankElement();
 		}
-		virtual inline ImVec2 estimateSize() const override {
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
 			return ImVec2(0, 0);
 		}
 		virtual void render(const ImVec2 &rect) override {
@@ -87,17 +90,27 @@ namespace IGBoost {
 	class SingleElement : public RObject<SingleElement> {
 		friend class RObject<SingleElement>;
 		function<void(const ImVec2&)> _rf;
-		function<ImVec2()> _sizeEst;
+		function<ImVec2(const ImVec2&)> _sizeEst;
 	public:
-		SingleElement(function<void(const ImVec2)> rf, function<ImVec2()> sizeEst = stdSizeEstimator) :
+		SingleElement(function<void(const ImVec2&)> rf, function<ImVec2(const ImVec2&)> sizeEst = stdSizeEstimator) :
 			_rf(rf), _sizeEst(sizeEst) {}
 
-		virtual inline ImVec2 estimateSize() const override {
-			return _sizeEst();
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
+			return _sizeEst(avaliableRect);
 		}
 		virtual void render(const ImVec2 &rect) override {
 			_rf(rect);
 		}
+	};
+
+	class FloatingElement : public SingleElement {
+		//friend class FloatingElement;
+
+	public:
+		FloatingElement(function<void(const ImVec2)> rf, function<ImVec2(const ImVec2&)> sizeEst = stdSizeEstimator,
+			Anchor ancro = Anchor::TopLeft, const ImVec2 &position = ImVec2(0, 0))
+		: SingleElement(rf, sizeEst) {}
+	
 	};
 
 	class HorizontalLayouter : public RObject<HorizontalLayouter> {
@@ -108,7 +121,7 @@ namespace IGBoost {
 		HorizontalLayouter(const HorizontalLayouter&) = default;
 
 	public:
-
+		HorizontalLayouter() : HorizontalLayouter({}, {}) {}
 		HorizontalLayouter(vector<RBaseObject*> children, vector<float> dist = {}) :
 			_children(children), _dist(dist) {
 			if (_dist.size() < _children.size()) {
@@ -140,7 +153,7 @@ namespace IGBoost {
 			_dist.clear();
 		}
 
-		virtual inline ImVec2 estimateSize() const override {
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
 			float fitReqWidth = 0.0;
 			bool hasFit = false, hasUnknown = false;
 			for (unsigned int i = 0; i < _dist.size(); i++) {
@@ -154,7 +167,7 @@ namespace IGBoost {
 				}
 				else if (_dist[i] == ElementScaleFit) {
 					hasFit = true;
-					float temp_itemwidth = _children[i]->estimateSize().x;
+					float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
 					if (temp_itemwidth < 0) {
 						fitReqWidth += FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 					}
@@ -183,7 +196,7 @@ namespace IGBoost {
 				}
 				else if (_dist[i] == ElementScaleFit) {
 					hasFit = true;
-					float temp_itemwidth = _children[i]->estimateSize().x;
+					float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
 					if (temp_itemwidth < 0) {
 						fitReqWidth += FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 					}
@@ -207,7 +220,7 @@ namespace IGBoost {
 				bool extendServed = false;
 				for (unsigned int i = 0; i < _dist.size(); i++) {
 					if ((_dist[i] >= 0) || (_dist[i] == ElementScaleFit) || (extendServed)) {
-						float temp_itemwidth = _children[i]->estimateSize().x;
+						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
 						neededWidth += temp_itemwidth < 0 ? FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK :
 							min(temp_itemwidth, actual_av_width);
 					}
@@ -232,7 +245,7 @@ namespace IGBoost {
 					float thisWidth = 200;
 
 					if ((_dist[i] >= 1) || (_dist[i] == ElementScaleFit) || (extendServed)) {
-						float temp_itemwidth = _children[i]->estimateSize().x;
+						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
 						thisWidth = temp_itemwidth < 0 ? 10 : min(temp_itemwidth, actual_av_width);
 					}
 					else if (!extendServed) {
@@ -253,7 +266,7 @@ namespace IGBoost {
 					//const RBaseObject *c = _children[i];
 					float thisWidth = 200;
 					if (_dist[i] == ElementScaleFit) {
-						float temp_itemwidth = _children[i]->estimateSize().x;
+						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
 						if (temp_itemwidth < 0) {
 							temp_itemwidth = FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 						}
@@ -409,15 +422,47 @@ namespace IGBoost {
 		string _label;
 		bool _defaultEnable;
 		volatile bool _enabled;
-		//void (*_syncOnClick)(void);
 		function<void(IGBoost::Button *obj)> _onClickSync;
 		AsyncRespond<std::any> _onClickAsync;
+		ImVec2 _size;
 
+		ImVec2 _calcItemSize(const ImVec2 &avaliableSize, const ImVec2 &desireSize, const ImVec2 &defaultSize) const {
+			float x = 0.0, y = 0.0;
+		
+			if (desireSize.x == -1) {
+				x = defaultSize.x;
+			}
+			else if (desireSize.x == -2) {
+				x = avaliableSize.x == -1 ? defaultSize.x : ImMin(avaliableSize.x, defaultSize.x);
+			}
+			else if (desireSize.x == -3) {
+				x = avaliableSize.x == -1 ? defaultSize.x : ImMax(avaliableSize.x, defaultSize.x);
+			}
+			else {
+				x = avaliableSize.x == -1 ? desireSize.x : ImMin(avaliableSize.x, desireSize.x);
+			}
+
+			if (desireSize.y == -1) {
+				y = defaultSize.y;
+			}
+			else if (desireSize.y == -2) {
+				y = avaliableSize.y == -1 ? defaultSize.y : ImMin(avaliableSize.y, defaultSize.y);
+			}
+			else if (desireSize.y == -3) {
+				y = avaliableSize.y == -1 ? defaultSize.y : ImMax(avaliableSize.y, defaultSize.y);
+			}
+			else {
+				y = avaliableSize.y == -1 ? desireSize.y : ImMin(avaliableSize.y, desireSize.y);
+			}
+			return ImVec2(x, y);
+		}
+		
 	public:
 		Button(string label, bool defaultEnable = true,
-			function<void(IGBoost::Button *)> onClickSync = nullptr) :
+			function<void(IGBoost::Button *)> onClickSync = nullptr,
+			const ImVec2 &size = ImVec2(-1,-1)) :
 			_label(label), _defaultEnable(defaultEnable), _enabled(defaultEnable),
-			_onClickSync(onClickSync), _onClickAsync(nullptr)
+			_onClickSync(onClickSync), _onClickAsync(nullptr), _size(size)
 		{
 
 		}
@@ -430,21 +475,30 @@ namespace IGBoost {
 			_label = newLabel;
 		}
 
-		virtual inline ImVec2 estimateSize() const override {
-			return ImVec2(-1, -1);
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
+			const ImGuiStyle& style = ImGui::GetStyle();
+			const char* label_end = ImGui::FindRenderedTextEnd(_label.c_str());
+			const ImVec2 label_size = ImGui::CalcTextSize(_label.c_str(), label_end, false);
+
+			ImVec2 size = _calcItemSize(avaliableRect, _size, ImVec2(label_size.x + style.FramePadding.x * 2.0f, label_size.y + style.FramePadding.y * 2.0f));
+			return size;
 		}
 
 		virtual void render(const ImVec2 &rect) override {
 			bool capturedEnabled = isEnabled();
 			if (!capturedEnabled) { ImGui::BeginDisabled(); }
-			if (ImGui::Button(_label.c_str(), ImVec2(rect.x, 0))) {
-				if (_onClickSync) {
-					_onClickSync(this);
-				}
-				if (_onClickAsync) {
-					_onClickAsync.run(this);
+			ImGui::PushID(_acting_id);
+			if (ImGui::Button(_label.c_str(), estimateSize(rect))) {
+				if (_onClickSync || _onClickAsync) {
+					if (_onClickSync) {
+						_onClickSync(this);
+					}
+					if (_onClickAsync) {
+						_onClickAsync.run(this);
+					}
 				}
 			}
+			ImGui::PopID();
 			if (!capturedEnabled) { ImGui::EndDisabled(); }
 		}
 

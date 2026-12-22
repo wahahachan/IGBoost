@@ -111,26 +111,40 @@ int main() {
 	});
 
 	HorizontalLayouter testLine1({
-		SingleElement([](const ImVec2) {
-			ImGui::Text("Hello 1");  }, []() { return ImVec2(85,-1);  }
+		SingleElement([](const ImVec2&) {
+			ImGui::Text("Hello 1");  }, [](const ImVec2&) { return ImVec2(85,-1);  }
 		).make(),
-		SingleElement([](const ImVec2) {
+		SingleElement([](const ImVec2&) {
 			ImGui::Bullet();
 			ImGui::Text("??J?");
 			},
-			[]() { return ImVec2(88,-1); }
+			[](const ImVec2&) { return ImVec2(88,-1); }
 		).make(),
-		SingleElement([](const ImVec2) {
-			ImGui::SetNextItemWidth(135);
-			ImGui::Button("Hello 1");
-
-			},[]() {
-				return ImVec2(180,-1);
+		SingleElement([](const ImVec2& sse) {
+			//ImGui::SetNextItemWidth(60);
+			ImGui::Button("Hello 1", ImVec2(80, 0));
+			},[](const ImVec2&) {
+				return ImVec2(80,-1);
 			}
 		).make(),
-		}, {});
+		}, {1,1, ElementScaleFit});
+	HorizontalLayouter testLine2({
+		SingleElement([](const ImVec2&) {
+			ImGui::Text("Hello 1");  }, [](const ImVec2&) { return ImVec2(85,-1);  }
+		).make(),
+		SingleElement([](const ImVec2&) {
+			ImGui::Bullet();
+			ImGui::Text("??J?");
+			},
+			constSizeEstimator(88, -1)
+			//[](const ImVec2&) { return ImVec2(88,-1); }
+		).make(),
+		Button("Hello 1", true, [](IGBoost::Button *obj) noexcept {}).make(),
+
+		}, { 1,1, ElementScaleFit });
 
     std::cout << "Hello World!\n";
+	ImGui::GetStyle().FrameRounding = 2.0f;
 
 	bool done = false;
 	while (!done) {
@@ -163,6 +177,8 @@ int main() {
 		ImGui::NewFrame();
 
 		testLine1.render();
+		testLine2.render();
+		
 
 		// Rendering
 		ImGui::Render();
