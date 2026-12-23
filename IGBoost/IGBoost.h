@@ -32,6 +32,18 @@ namespace IGBoost {
 		BottomRight,
 	};
 
+	enum HorizontalAlignment {
+		Left = 1,
+		HCenter,
+		Right,
+	};
+
+	enum VerticalAlignment {
+		Top = 1,
+		VCenter,
+		Bottom,
+	};
+
 	const float FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK = 10.0;
 
 	//function<void(const ImVec2&)> RSpacingFunc = [](const ImVec2&) {  ImGui::Spacing(); };
@@ -183,18 +195,56 @@ namespace IGBoost {
 
 	class Rectangle : public RObject<Rectangle> {
 		friend class RObject<Rectangle>;
+		ImVec2 _size;
+		ImU32 _bgColor;
 		RBaseObject *_child;
+		HorizontalAlignment _childHAlign;
+		VerticalAlignment _childVAlign;
+
 
 		Rectangle(const Rectangle&) = default;
 	public:
 		Rectangle() = default;
+		Rectangle(ImVec2 size, ImU32 bgColor, RBaseObject *child = nullptr,
+			HorizontalAlignment childHorizonalAlignment = HorizontalAlignment::Left,  
+			VerticalAlignment childVerticalAlignment = VerticalAlignment::Top) :  _size(size),
+			_bgColor(bgColor), _child(child), _childHAlign(childHorizonalAlignment), 
+			_childVAlign(childVerticalAlignment)
+		{
+		}
+		
 		virtual ~Rectangle() {
+			release();
+		}
+
+		virtual void release() override {
 			if (_child) {
 				delete _child;
 				_child = nullptr;
 			}
 		}
+
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
+			return _size;
+		}
+
+		virtual void render(const ImVec2 &avaliableRect = ImVec2(-1, -1)) override {
+			ImGuiWindow* window = ImGui::GetCurrentWindow();
+			if (window->SkipItems)
+				return;
+			const ImGuiContext& g = *GImGui;
+			const ImGuiStyle& style = g.Style;
+			
+			ImVec2 pos = window->DC.CursorPos;
+			ImVec2 posEnd = pos; posEnd.x += _size.x; posEnd.y += _size.y;
+			ImRect bb(pos, posEnd);
+			ImGui::ItemSize(_size);
+			if (!ImGui::ItemAdd(bb, _acting_id))
+				return;
+			ImGui::RenderFrame(pos, posEnd, _bgColor, true, 3.4);
+		}
 	};
+
 
 	class HorizontalLayouter : public RObject<HorizontalLayouter> {
 		friend class RObject<HorizontalLayouter>;
