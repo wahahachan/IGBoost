@@ -181,6 +181,21 @@ namespace IGBoost {
 	
 	};
 
+	class Rectangle : public RObject<Rectangle> {
+		friend class RObject<Rectangle>;
+		RBaseObject *_child;
+
+		Rectangle(const Rectangle&) = default;
+	public:
+		Rectangle() = default;
+		virtual ~Rectangle() {
+			if (_child) {
+				delete _child;
+				_child = nullptr;
+			}
+		}
+	};
+
 	class HorizontalLayouter : public RObject<HorizontalLayouter> {
 		friend class RObject<HorizontalLayouter>;
 		vector<RBaseObject*> _children;
