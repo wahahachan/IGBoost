@@ -103,13 +103,81 @@ namespace IGBoost {
 		}
 	};
 
-	class FloatingElement : public SingleElement {
-		//friend class FloatingElement;
+	class FloatingElement : public RObject<FloatingElement> {
+		friend class RObject<FloatingElement>;
+		RBaseObject *_child;
+		Anchor _anchor;
+		ImVec2 _position;
 
+		FloatingElement(const FloatingElement&) = default;
 	public:
-		FloatingElement(function<void(const ImVec2)> rf, function<ImVec2(const ImVec2&)> sizeEst = stdSizeEstimator,
-			Anchor ancro = Anchor::TopLeft, const ImVec2 &position = ImVec2(0, 0))
-		: SingleElement(rf, sizeEst) {}
+		FloatingElement() = default;
+		FloatingElement(RBaseObject *child,
+			Anchor anchor = Anchor::TopLeft, const ImVec2 &position = ImVec2(0, 0))
+		: _child(child), _anchor(anchor), _position(position) {}
+		
+		FloatingElement(FloatingElement &&src) noexcept {
+			_child = src._child;
+			src._child = nullptr;
+			_anchor = src._anchor;
+			_position = src._position;
+		};
+		
+		FloatingElement& operator=(FloatingElement &&src) noexcept {
+			_child = src._child;
+			src._child = nullptr;
+			_anchor = src._anchor;
+			_position = src._position;
+			return *this;
+		}
+
+		virtual ~FloatingElement() {
+			release();
+		}
+
+		virtual void release() override {
+			if (_child) {
+				delete _child;
+				_child = nullptr;
+			}			
+		}
+
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
+			return _child->estimateSize(avaliableRect);
+		}
+
+		virtual void render(const ImVec2 &avaliableRect = ImVec2(-1, -1)) override {
+			ImGuiWindow* curWindow = ImGui::GetCurrentWindow();
+			float topOffset = curWindow->TitleBarHeight + curWindow->MenuBarHeight;
+			ImVec2 childSize = _child->estimateSize(avaliableRect);
+			ImVec2 newCursorPos(0, 0);
+			if ((_anchor == TopLeft) || (_anchor == TopRight)) {
+				newCursorPos.y = _position.y + topOffset + curWindow->Scroll.y;
+			}
+			else {
+				newCursorPos.y = curWindow->SizeFull.y 
+					- curWindow->ScrollbarSizes.y
+					+ curWindow->Scroll.y
+					- childSize.y + _position.y;
+			}
+
+			if ((_anchor == TopLeft) || (_anchor == BottomLeft)) {
+				newCursorPos.x = _position.x + curWindow->Scroll.x;
+			}
+			else {
+				newCursorPos.x = curWindow->SizeFull.x 
+					- curWindow->ScrollbarSizes.x
+					+ curWindow->Scroll.x
+					- childSize.x + _position.x;
+			}
+
+			ImVec2 oriPos = ImGui::GetCursorPos();
+			ImGui::SetCursorPos(newCursorPos);
+			ImGui::SetNextItemAllowOverlap();
+			_child->render(avaliableRect);
+			ImGui::SetCursorPos(oriPos);
+			ImGui::Dummy(ImVec2(0,0));		// <-- I have no idea why this is needed
+		}
 	
 	};
 
@@ -129,7 +197,6 @@ namespace IGBoost {
 			}
 		}
 
-		//virtual ~HorizontalLayouter() = default;
 		virtual ~HorizontalLayouter() {
 			release();
 		}

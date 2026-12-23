@@ -143,9 +143,13 @@ int main() {
 
 		}, { 1,1, ElementScaleFit });
 
+	FloatingElement plusButton(
+		Button("+", true, nullptr, ImVec2(50,50)).make(), Anchor::BottomRight, ImVec2(-20, -20)
+	);
+	
     std::cout << "Hello World!\n";
 	ImGui::GetStyle().FrameRounding = 2.0f;
-
+	
 	bool done = false;
 	while (!done) {
 		if (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_MINIMIZED) {
@@ -176,8 +180,22 @@ int main() {
 		ImGui_ImplSDL3_NewFrame();
 		ImGui::NewFrame();
 
-		testLine1.render();
-		testLine2.render();
+
+		if (ImGui::Begin("Debug1", 0, ImGuiWindowFlags_HorizontalScrollbar)) {
+			/*if (ImGui::BeginMenuBar()) {
+				if (ImGui::BeginMenu("File")) {
+					if (ImGui::MenuItem("Create")) {
+					}
+					ImGui::EndMenu();
+				}
+				ImGui::EndMenuBar();
+			}*/
+
+			testLine1.render();
+			plusButton.render();
+			testLine2.render();
+		}
+		ImGui::End();
 		
 
 		// Rendering
