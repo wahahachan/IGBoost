@@ -8,7 +8,8 @@
 #include <algorithm>
 #include <future>
 #include <any>
-
+#include <optional>
+#include <string>
 
 namespace IGBoost {
 
@@ -25,23 +26,36 @@ namespace IGBoost {
 		ElementScaleExtend = -3,
 	};
 
-	enum Anchor {
+	enum class Anchor : int {
 		TopLeft = 1,
 		TopRight,
 		BottomLeft,
 		BottomRight,
 	};
 
-	enum HorizontalAlignment {
+	enum class HorizontalAlignment : int {
 		Left = 1,
-		HCenter,
+		Center,
 		Right,
 	};
 
-	enum VerticalAlignment {
+	enum class VerticalAlignment : int {
 		Top = 1,
-		VCenter,
+		Center,
 		Bottom,
+	};
+
+	struct RectDecorator {
+		float borderSize = 0.0f;
+		std::optional<ImU32> borderColor;
+		float margin[4] = { 0.0,0.0,0.0,0.0 };
+		float padding[4] = { 0.0,0.0,0.0,0.0 };
+		
+		bool dropShadow = false;
+		ImU32 shadowColor = ImU32(0);
+		float shadowAngle = 0.0f;
+		float diffuseRadius = 0.0f;
+		float shadowStrength = 0.0f;
 	};
 
 	const float FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK = 10.0;
@@ -163,7 +177,7 @@ namespace IGBoost {
 			float topOffset = curWindow->TitleBarHeight + curWindow->MenuBarHeight;
 			ImVec2 childSize = _child->estimateSize(avaliableRect);
 			ImVec2 newCursorPos(0, 0);
-			if ((_anchor == TopLeft) || (_anchor == TopRight)) {
+			if ((_anchor == Anchor::TopLeft) || (_anchor == Anchor::TopRight)) {
 				newCursorPos.y = _position.y + topOffset + curWindow->Scroll.y;
 			}
 			else {
@@ -173,7 +187,7 @@ namespace IGBoost {
 					- childSize.y + _position.y;
 			}
 
-			if ((_anchor == TopLeft) || (_anchor == BottomLeft)) {
+			if ((_anchor == Anchor::TopLeft) || (_anchor == Anchor::BottomLeft)) {
 				newCursorPos.x = _position.x + curWindow->Scroll.x;
 			}
 			else {
@@ -238,10 +252,47 @@ namespace IGBoost {
 			ImVec2 pos = window->DC.CursorPos;
 			ImVec2 posEnd = pos; posEnd.x += _size.x; posEnd.y += _size.y;
 			ImRect bb(pos, posEnd);
+			
+			//ImGui::BeginChild(string("ODJQOWDQWJD" + std::to_string(_acting_id)).c_str(), _size, 0, ImGuiWindowFlags_NoNav| ImGuiWindowFlags_NoDecoration| ImGuiWindowFlags_NoInputs);
+			//ImGui::ItemSize(_size);
+			ImVec2 zzkS = pos, zzkE = posEnd;
+			zzkS.x += 3.84; zzkS.y += 3.84;
+			zzkE.x += 3.84; zzkE.y += 3.84;
+
+			for (int i = 0; i < 5; ++i) {
+				ImGui::RenderFrame(zzkS, zzkE, ImGui::ColorConvertFloat4ToU32(ImVec4(0.28, 0.28, 0.28, 0.048 + i * 0.006)), true, 3.4);
+				zzkS.x -= 0.85; zzkS.y -= 0.85;
+				zzkE.x -= 0.85; zzkE.y -= 0.85;
+			}
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.3);
+			ImGui::RenderFrame(pos, posEnd, ImGui::ColorConvertFloat4ToU32(ImVec4(83 / 255.0, 187 / 255.0, 189 / 255.0, 255 / 255.0)), true, 3.4);
+			ImGui::PopStyleVar(1);
+
+			ImGuiWindowTempData pushedDC;
+			float pushedWindowPosX = window->Pos.x;
+			window->Pos.x = IM_TRUNC(window->DC.CursorPos.x - +window->DC.Indent.x + window->DC.ColumnsOffset.x);
+			memcpy(&pushedDC, &window->DC, sizeof(ImGuiWindowTempData));
+			
+			window->DC.CurrLineSize = window->DC.PrevLineSize = ImVec2(0.0f, 0.0f);
+			window->DC.CurrLineTextBaseOffset = window->DC.PrevLineTextBaseOffset = 0.0f;
+			window->DC.IsSameLine = window->DC.IsSetPos = false;
+			
+			if (_child) {
+				ImGui::PushClipRect(pos, posEnd, true);
+				ImGui::PushID(_acting_id);
+				_child->render(avaliableRect);
+				//ImGui::RenderText(pos, "Debug awefawefweafawef");
+				//ImGui::Text("Debug again ??");			
+				ImGui::PopID();
+				ImGui::PopClipRect();
+			}
+			window->Pos.x = pushedWindowPosX;
+			memcpy(&window->DC, &pushedDC, sizeof(ImGuiWindowTempData));
+			ImGui::ItemAdd(bb, _acting_id);
 			ImGui::ItemSize(_size);
-			if (!ImGui::ItemAdd(bb, _acting_id))
-				return;
-			ImGui::RenderFrame(pos, posEnd, _bgColor, true, 3.4);
+			
+			
+			
 		}
 	};
 
