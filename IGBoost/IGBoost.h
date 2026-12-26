@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+#ifndef IMGUI_DEFINE_MATH_OPERATORS
+#define IMGUI_DEFINE_MATH_OPERATORS
+#endif
+
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -45,17 +49,98 @@ namespace IGBoost {
 		Bottom,
 	};
 
+	class ImVec4b : public ImVec4 {
+	public:
+		ImVec4b(float four_sides) : ImVec4(four_sides, four_sides, four_sides, four_sides) {}
+		ImVec4b(float top_bottom, float right_left) : ImVec4(top_bottom, right_left, top_bottom, right_left) {}
+		ImVec4b(float top, float right_left, float bottom) : ImVec4(top, right_left, bottom, right_left) {}
+		ImVec4b(float top, float right, float bottom, float left) : ImVec4(top, right, bottom, left) {}
+
+		inline float top() const { return w; }
+		inline float right() const { return x; }
+		inline float bottom() const { return y; }
+		inline float left() const { return z; }
+	};
+
 	struct RectDecorator {
+		std::optional<ImU32> bgColor;
 		float borderSize = 0.0f;
 		std::optional<ImU32> borderColor;
-		float margin[4] = { 0.0,0.0,0.0,0.0 };
-		float padding[4] = { 0.0,0.0,0.0,0.0 };
+		float rounding = 0.0f;
+		ImVec4b margin = 0.0f;			// top right btm left
+		ImVec4b padding = 0.0f;
 		
 		bool dropShadow = false;
 		ImU32 shadowColor = ImU32(0);
-		float shadowAngle = 0.0f;
-		float diffuseRadius = 0.0f;
-		float shadowStrength = 0.0f;
+		float shadowAngle = 315.f;
+		float diffuseRadius = 3.0f;
+		float shadowStrength = 4.0f;
+
+		RectDecorator& setBgColor(ImU32 background_color) {
+			bgColor = background_color;
+			return *this;
+		}
+
+		RectDecorator& setBorderSize(float border_size) {
+			borderSize = border_size;
+			return *this;
+		}
+
+		RectDecorator& setBorderColor(ImU32 border_color) {
+			borderColor = border_color;
+			return *this;
+		}
+
+		RectDecorator& setRounding(float _rounding) {
+			rounding = _rounding;
+			return *this;
+		}
+
+		RectDecorator& setMargin(float four_sides) {
+			margin.w = margin.x = margin.y = margin.z = four_sides;
+			return *this;
+		}
+		RectDecorator& setMargin(float top_bottom, float right_left) {
+			margin.w = margin.y = top_bottom;
+			margin.x = margin.z = right_left;
+			return *this;
+		}
+		RectDecorator& setMargin(float top, float right_left, float bottom) {
+			margin.w = top;
+			margin.x = margin.z = right_left;
+			margin.y = bottom;
+			return *this;
+		}
+		RectDecorator& setMargin(float top, float right, float bottom, float left) {
+			margin.w = top;
+			margin.x = right;
+			margin.y = bottom;
+			margin.z = left;
+			return *this;
+		}
+		RectDecorator& setPadding(float four_sides) {
+			padding.w = padding.x = padding.y = padding.z = four_sides;
+			return *this;
+		}
+		RectDecorator& setPadding(float top_bottom, float right_left) {
+			padding.w = padding.y = top_bottom;
+			padding.x = padding.z = right_left;
+			return *this;
+		}
+		RectDecorator& setPadding(float top, float right_left, float bottom) {
+			padding.w = top;
+			padding.x = padding.z = right_left;
+			padding.y = bottom;
+			return *this;
+		}
+		RectDecorator& setPadding(float top, float right, float bottom, float left) {
+			padding.w = top;
+			padding.x = right;
+			padding.y = bottom;
+			padding.z = left;
+			return *this;
+		}
+
 	};
 
 	const float FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK = 10.0;
@@ -207,22 +292,26 @@ namespace IGBoost {
 	
 	};
 
+
+	void _custRenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, float border_size = 0.0f, float rounding = 0.0f, ImU32 border_color = 0);
+
 	class Rectangle : public RObject<Rectangle> {
 		friend class RObject<Rectangle>;
 		ImVec2 _size;
-		ImU32 _bgColor;
+		RectDecorator _rectDecorator;
 		RBaseObject *_child;
 		HorizontalAlignment _childHAlign;
 		VerticalAlignment _childVAlign;
-
-
+		
 		Rectangle(const Rectangle&) = default;
 	public:
 		Rectangle() = default;
-		Rectangle(ImVec2 size, ImU32 bgColor, RBaseObject *child = nullptr,
+		Rectangle(ImVec2 size, const RectDecorator &rectDecorator = RectDecorator(),
+			RBaseObject *child = nullptr,
 			HorizontalAlignment childHorizonalAlignment = HorizontalAlignment::Left,  
-			VerticalAlignment childVerticalAlignment = VerticalAlignment::Top) :  _size(size),
-			_bgColor(bgColor), _child(child), _childHAlign(childHorizonalAlignment), 
+			VerticalAlignment childVerticalAlignment = VerticalAlignment::Top) :  
+			_size(size), _rectDecorator(rectDecorator),
+			_child(child), _childHAlign(childHorizonalAlignment), 
 			_childVAlign(childVerticalAlignment)
 		{
 		}
@@ -248,51 +337,59 @@ namespace IGBoost {
 				return;
 			const ImGuiContext& g = *GImGui;
 			const ImGuiStyle& style = g.Style;
-			
-			ImVec2 pos = window->DC.CursorPos;
-			ImVec2 posEnd = pos; posEnd.x += _size.x; posEnd.y += _size.y;
-			ImRect bb(pos, posEnd);
-			
-			//ImGui::BeginChild(string("ODJQOWDQWJD" + std::to_string(_acting_id)).c_str(), _size, 0, ImGuiWindowFlags_NoNav| ImGuiWindowFlags_NoDecoration| ImGuiWindowFlags_NoInputs);
-			//ImGui::ItemSize(_size);
+
+			const ImU32 borderColor = _rectDecorator.borderSize > 0 ?
+				_rectDecorator.borderColor.value_or(ImGui::GetColorU32(ImGuiCol_Border)) : 0;
+
+			ImVec2 pos = window->DC.CursorPos + ImVec2(_rectDecorator.margin.left(), _rectDecorator.margin.top());
+			ImVec2 posEnd = pos + _size
+				- ImVec2(_rectDecorator.margin.right() + _rectDecorator.margin.left(),
+					_rectDecorator.margin.top() + _rectDecorator.margin.bottom());
 			ImVec2 zzkS = pos, zzkE = posEnd;
 			zzkS.x += 3.84; zzkS.y += 3.84;
 			zzkE.x += 3.84; zzkE.y += 3.84;
 
 			for (int i = 0; i < 5; ++i) {
-				ImGui::RenderFrame(zzkS, zzkE, ImGui::ColorConvertFloat4ToU32(ImVec4(0.28, 0.28, 0.28, 0.048 + i * 0.006)), true, 3.4);
+				ImGui::RenderFrame(zzkS, zzkE, IM_COL32(71, 71, 71, 12.0f + i * 1.24), true, 3.4);
 				zzkS.x -= 0.85; zzkS.y -= 0.85;
 				zzkE.x -= 0.85; zzkE.y -= 0.85;
 			}
-			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.3);
-			ImGui::RenderFrame(pos, posEnd, ImGui::ColorConvertFloat4ToU32(ImVec4(83 / 255.0, 187 / 255.0, 189 / 255.0, 255 / 255.0)), true, 3.4);
-			ImGui::PopStyleVar(1);
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, _rectDecorator.borderSize);
+			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(1727698438), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
 
-			ImGuiWindowTempData pushedDC;
-			float pushedWindowPosX = window->Pos.x;
-			window->Pos.x = IM_TRUNC(window->DC.CursorPos.x - +window->DC.Indent.x + window->DC.ColumnsOffset.x);
-			memcpy(&pushedDC, &window->DC, sizeof(ImGuiWindowTempData));
-			
-			window->DC.CurrLineSize = window->DC.PrevLineSize = ImVec2(0.0f, 0.0f);
-			window->DC.CurrLineTextBaseOffset = window->DC.PrevLineTextBaseOffset = 0.0f;
-			window->DC.IsSameLine = window->DC.IsSetPos = false;
-			
+			ImGui::PopStyleVar(1);
 			if (_child) {
-				ImGui::PushClipRect(pos, posEnd, true);
+				ImGuiWindowTempData pushedDC;
+				memcpy(&pushedDC, &window->DC, sizeof(ImGuiWindowTempData));
+				window->DC.CurrLineSize = window->DC.PrevLineSize = ImVec2(0.0f, 0.0f);
+				window->DC.CurrLineTextBaseOffset = window->DC.PrevLineTextBaseOffset = 0.0f;
+				window->DC.IsSameLine = window->DC.IsSetPos = false;
+				window->DC.CursorPos += ImVec2(_rectDecorator.margin.left() + _rectDecorator.padding.left(),
+					_rectDecorator.margin.top() + _rectDecorator.padding.top());
+
+				float pushedWindowPosX = window->Pos.x;
+				// window->Pos.x shift to pre-counter "ItemSize()" weird calculation
+				window->Pos.x = IM_TRUNC(window->DC.CursorPos.x - window->DC.Indent.x - window->DC.ColumnsOffset.x);
+
+				ImVec2 clipStart = window->DC.CursorPos;
+				ImVec2 clipEnd = posEnd - ImVec2(_rectDecorator.padding.right(), _rectDecorator.padding.bottom());
+				ImGui::PushClipRect(clipStart, clipEnd, true);
 				ImGui::PushID(_acting_id);
-				_child->render(avaliableRect);
-				//ImGui::RenderText(pos, "Debug awefawefweafawef");
-				//ImGui::Text("Debug again ??");			
+				_child->render(clipEnd-clipStart);
+				
 				ImGui::PopID();
 				ImGui::PopClipRect();
+			
+				window->Pos.x = pushedWindowPosX;
+				memcpy(&window->DC, &pushedDC, sizeof(ImGuiWindowTempData));
 			}
-			window->Pos.x = pushedWindowPosX;
-			memcpy(&window->DC, &pushedDC, sizeof(ImGuiWindowTempData));
-			ImGui::ItemAdd(bb, _acting_id);
+			
+			ImGui::ItemAdd(ImRect(pos, posEnd), _acting_id);
 			ImGui::ItemSize(_size);
-			
-			
-			
+		}
+
+		RectDecorator& rectDecorator() {
+			return _rectDecorator;
 		}
 	};
 

@@ -24,4 +24,16 @@ namespace IGBoost {
 	}
 
 	function<void(const ImVec2&)> RSpacingFunc = [](const ImVec2&) {  ImGui::Spacing(); };
+
+
+	void _custRenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, float border_size, float rounding, ImU32 border_color)	{
+		ImGuiContext& g = *GImGui;
+		ImGuiWindow* window = g.CurrentWindow;
+		window->DrawList->AddRectFilled(p_min, p_max, fill_col, rounding);
+		if (border_size > 0.0f) {
+			ImVec2 contraction(border_size / 3.5, border_size / 3.5);
+			window->DrawList->AddRect(p_min + contraction, p_max - contraction, border_color, rounding, border_size);
+		}
+	}
+
 };
