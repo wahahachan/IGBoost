@@ -56,10 +56,10 @@ namespace IGBoost {
 		ImVec4b(float top, float right_left, float bottom) : ImVec4(top, right_left, bottom, right_left) {}
 		ImVec4b(float top, float right, float bottom, float left) : ImVec4(top, right, bottom, left) {}
 
-		inline float top() const { return w; }
-		inline float right() const { return x; }
-		inline float bottom() const { return y; }
-		inline float left() const { return z; }
+		inline float top() const { return x; }
+		inline float right() const { return y; }
+		inline float bottom() const { return z; }
+		inline float left() const { return w; }
 	};
 
 	struct RectDecorator {
@@ -71,10 +71,10 @@ namespace IGBoost {
 		ImVec4b padding = 0.0f;
 		
 		bool dropShadow = false;
-		ImU32 shadowColor = ImU32(0);
-		float shadowAngle = 315.f;
-		float diffuseRadius = 3.0f;
-		float shadowStrength = 4.0f;
+		ImVec4 shadowColor = { 70, 70, 70, 45 };
+		float shadowAngle = 310.f;
+		float diffuseRadius = 2.0f;
+		float shadowStrength = 7.0f;
 
 		RectDecorator& setBgColor(ImU32 background_color) {
 			bgColor = background_color;
@@ -101,21 +101,21 @@ namespace IGBoost {
 			return *this;
 		}
 		RectDecorator& setMargin(float top_bottom, float right_left) {
-			margin.w = margin.y = top_bottom;
-			margin.x = margin.z = right_left;
+			margin.x = margin.z = top_bottom;
+			margin.w = margin.y = right_left;
 			return *this;
 		}
 		RectDecorator& setMargin(float top, float right_left, float bottom) {
-			margin.w = top;
-			margin.x = margin.z = right_left;
-			margin.y = bottom;
+			margin.x = top;
+			margin.y = margin.w = right_left;
+			margin.z = bottom;
 			return *this;
 		}
 		RectDecorator& setMargin(float top, float right, float bottom, float left) {
-			margin.w = top;
-			margin.x = right;
-			margin.y = bottom;
-			margin.z = left;
+			margin.x = top;
+			margin.y = right;
+			margin.z = bottom;
+			margin.w = left;
 			return *this;
 		}
 		RectDecorator& setPadding(float four_sides) {
@@ -123,24 +123,49 @@ namespace IGBoost {
 			return *this;
 		}
 		RectDecorator& setPadding(float top_bottom, float right_left) {
-			padding.w = padding.y = top_bottom;
-			padding.x = padding.z = right_left;
+			padding.x = padding.z = top_bottom;
+			padding.w = padding.y = right_left;
 			return *this;
 		}
 		RectDecorator& setPadding(float top, float right_left, float bottom) {
-			padding.w = top;
-			padding.x = padding.z = right_left;
-			padding.y = bottom;
+			padding.x = top;
+			padding.y = padding.w = right_left;
+			padding.z = bottom;
 			return *this;
 		}
 		RectDecorator& setPadding(float top, float right, float bottom, float left) {
-			padding.w = top;
-			padding.x = right;
-			padding.y = bottom;
-			padding.z = left;
+			padding.x = top;
+			padding.y = right;
+			padding.z = bottom;
+			padding.w = left;
 			return *this;
 		}
 
+		RectDecorator& enableShadow(bool enable = true) {
+			dropShadow = enable;
+			return *this;
+		}
+
+		RectDecorator& setShadow(std::optional<ImVec4> shadow_color = nullopt,
+			std::optional<float> shadow_angle = nullopt,
+			std::optional<float> diffuse_radius = nullopt, std::optional<float> shadow_strength = nullopt) {
+			
+			if (shadow_color.has_value()) {
+				shadowColor = shadow_color.value();
+			}
+			if (shadow_angle.has_value()) {
+				shadowAngle = ImClamp(shadow_angle.value(), 0.0f, 359.999f);
+			}
+			if (diffuse_radius.has_value()) {
+				diffuseRadius = ImClamp(diffuse_radius.value(), 0.0f, 5.0f);
+			}
+			if (shadow_strength.has_value()) {
+				shadowStrength = ImClamp(shadow_strength.value(), 1.0f, 10.0f);
+			}
+			return *this;
+		}
+
+		
 	};
 
 	const float FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK = 10.0;
@@ -345,15 +370,27 @@ namespace IGBoost {
 			ImVec2 posEnd = pos + _size
 				- ImVec2(_rectDecorator.margin.right() + _rectDecorator.margin.left(),
 					_rectDecorator.margin.top() + _rectDecorator.margin.bottom());
-			ImVec2 zzkS = pos, zzkE = posEnd;
-			zzkS.x += 3.84; zzkS.y += 3.84;
-			zzkE.x += 3.84; zzkE.y += 3.84;
-
-			for (int i = 0; i < 5; ++i) {
-				ImGui::RenderFrame(zzkS, zzkE, IM_COL32(71, 71, 71, 12.0f + i * 1.24), true, 3.4);
-				zzkS.x -= 0.85; zzkS.y -= 0.85;
-				zzkE.x -= 0.85; zzkE.y -= 0.85;
+			
+			if (_rectDecorator.dropShadow) {
+				ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+				ImVec2 step_dir(ImCos(_rectDecorator.shadowAngle/180.0 * IM_PI), 
+					-ImSin(_rectDecorator.shadowAngle / 180.0 * IM_PI));
+				float fullrange = ImClamp(_rectDecorator.diffuseRadius, + 0.7f, 5.0f) * 2.2;
+				ImVec2 zzkS = pos, zzkE = posEnd;
+				zzkS += step_dir * fullrange;
+				zzkE += step_dir * fullrange;
+				float shadowAlpha = ImMin(_rectDecorator.shadowColor.w, 15.0f)*0.65
+					+ ImMin(_rectDecorator.shadowStrength, 10.0f) * 0.75 - _rectDecorator.diffuseRadius*0.26;
+				for (int i = 0; i < 5; ++i) {
+					ImGui::RenderFrame(zzkS, zzkE, 
+						IM_COL32(_rectDecorator.shadowColor.x, _rectDecorator.shadowColor.y, _rectDecorator.shadowColor.z, 
+							shadowAlpha + i * 2.65), true, _rectDecorator.rounding);
+					zzkS -= step_dir * fullrange * 0.22;
+					zzkE -= step_dir * fullrange * 0.22;
+				}
+				ImGui::PopStyleVar(1);
 			}
+
 			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, _rectDecorator.borderSize);
 			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(1727698438), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
 

@@ -147,6 +147,36 @@ int main() {
 		Button("+", true, nullptr, ImVec2(50,50)).make(), Anchor::BottomRight, ImVec2(-20, -20)
 	);
 	
+	IGBoost::Rectangle panel1(ImVec2(140, 80), RectDecorator(),
+		SingleElement([](const ImVec2&) { 
+			ImGui::Text("Line 1"); 
+			ImGui::SameLine();
+			ImGui::Text("small");
+			static int i1 = 0;
+			ImGui::SliderInt("slider int", &i1, -1, 3);
+			ImGui::Text("Once upon a time...");
+	}).make());
+	
+	IGBoost::Rectangle panel2(ImVec2(140, 80), 
+		RectDecorator()
+			.setBgColor(IM_COL32(204,217,215,255))
+			.setBorderColor(IM_COL32(98, 105, 104, 255))
+			.setBorderSize(1.4)
+			.setRounding(3)
+			.setMargin(3)
+			.setPadding(6)
+			.enableShadow(true),
+		SingleElement([](const ImVec2&) {
+		ImGui::Text("Line 1");
+		ImGui::SameLine();
+		ImGui::Text("small");
+		ImGui::SetNextItemWidth(50);
+		static int i1 = 0;
+		ImGui::SliderInt("slider int", &i1, -1, 3);
+		ImGui::Text("Once upon a time...");
+	}).make(),
+		IGBoost::HorizontalAlignment::Left, IGBoost::VerticalAlignment::Top);
+		
     std::cout << "Hello World!\n";
 	ImGui::GetStyle().FrameRounding = 2.0f;
 	
@@ -194,6 +224,32 @@ int main() {
 			testLine1.render();
 			plusButton.render();
 			testLine2.render();
+			panel1.render();
+			ImGui::SameLine();
+			panel2.render();
+			ImGui::SameLine();
+			ImGui::Button("Right side");
+			ImGui::Text("And the next line is here. FYI.");
+			static int mi;
+			if (ImGui::SliderInt("margin", &mi, 0, 8)) {
+				panel2.rectDecorator().setMargin((float)mi);
+			}
+			static int pi;
+			if (ImGui::SliderInt("padding", &pi, 0, 8)) {
+				panel2.rectDecorator().setPadding((float)pi);
+			}
+			static float ang = 300.0;
+			if (ImGui::SliderFloat("angle", &ang, 0, 360)) {
+				panel2.rectDecorator().setShadow(nullopt, ang);
+			}
+			static float rad = 4.0;
+			if (ImGui::SliderFloat("radius", &rad, 0, 5)) {
+				panel2.rectDecorator().setShadow(nullopt, nullopt, rad);
+			}
+			static float sstr = 4.0;
+			if (ImGui::SliderFloat("Strength", &sstr, 0, 10)) {
+				panel2.rectDecorator().setShadow(nullopt, nullopt, nullopt, sstr);
+			}
 		}
 		ImGui::End();
 		
