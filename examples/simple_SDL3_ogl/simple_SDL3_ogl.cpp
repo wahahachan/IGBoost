@@ -157,7 +157,7 @@ int main() {
 			ImGui::Text("Once upon a time...");
 	}).make());
 	
-	IGBoost::Rectangle panel2(ImVec2(140, 80), 
+	IGBoost::Rectangle panel2(ImVec2(260, 200), 
 		RectDecorator()
 			.setBgColor(IM_COL32(204,217,215,255))
 			.setBorderColor(IM_COL32(98, 105, 104, 255))
@@ -170,12 +170,12 @@ int main() {
 		ImGui::Text("Line 1");
 		ImGui::SameLine();
 		ImGui::Text("small");
-		ImGui::SetNextItemWidth(50);
+		ImGui::SetNextItemWidth(60);
 		static int i1 = 0;
 		ImGui::SliderInt("slider int", &i1, -1, 3);
 		ImGui::Text("Once upon a time...");
-	}).make(),
-		IGBoost::HorizontalAlignment::Left, IGBoost::VerticalAlignment::Top);
+	}, constSizeEstimator(139,78)).make(),
+		IGBoost::HorizontalAlignment::Center, IGBoost::VerticalAlignment::Bottom);
 		
     std::cout << "Hello World!\n";
 	ImGui::GetStyle().FrameRounding = 2.0f;
@@ -221,9 +221,9 @@ int main() {
 				ImGui::EndMenuBar();
 			}*/
 
-			testLine1.render();
+			testLine1.render(ImVec2(-1, -1));
 			plusButton.render();
-			testLine2.render();
+			testLine2.render(ImVec2(-1, -1));
 			panel1.render();
 			ImGui::SameLine();
 			panel2.render();

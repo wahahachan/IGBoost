@@ -410,9 +410,37 @@ namespace IGBoost {
 
 				ImVec2 clipStart = window->DC.CursorPos;
 				ImVec2 clipEnd = posEnd - ImVec2(_rectDecorator.padding.right(), _rectDecorator.padding.bottom());
+
+				ImVec2 childSize = _child->estimateSize(avaliableRect);
+				ImVec2 childPosShift = ImVec2(0, 0);
+				ImVec2 bb = clipEnd - clipStart;
+				if (_childHAlign == HorizontalAlignment::Center) {
+					if (childSize.x >= 0.0f) {
+						childPosShift.x = ImTrunc((bb.x - childSize.x) / 2.0);
+					}
+				}
+				else if (_childHAlign == HorizontalAlignment::Right) {
+					if (childSize.x >= 0.0f) {
+						childPosShift.x = (bb.x - childSize.x);
+					}
+				}
+				if (_childVAlign == VerticalAlignment::Center) {
+					if (childSize.y >= 0.0f) {
+						childPosShift.y = ImTrunc((bb.y - childSize.y) / 2.0);
+					}
+				}
+				else if (_childVAlign == VerticalAlignment::Bottom) {
+					if (childSize.y >= 0.0f) {
+						childPosShift.y = (bb.y - childSize.y);
+					}
+				}
+				
 				ImGui::PushClipRect(clipStart, clipEnd, true);
 				ImGui::PushID(_acting_id);
-				_child->render(clipEnd-clipStart);
+				window->DC.CursorPos += childPosShift;
+				window->Pos.x += childPosShift.x;
+
+				_child->render(bb);
 				
 				ImGui::PopID();
 				ImGui::PopClipRect();
@@ -472,8 +500,10 @@ namespace IGBoost {
 
 		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
 			float fitReqWidth = 0.0;
-			bool hasFit = false, hasUnknown = false;
+			float maxHeight = ElementScaleUnknown; // maxHeight init as -1
+			bool hasFit = false, hasUnknown = false, hasExtend = false;
 			for (unsigned int i = 0; i < _dist.size(); i++) {
+				ImVec2 tempSize = _children[i]->estimateSize(avaliableRect);
 				if (_dist[i] >= 0) {
 					// by scale
 					hasUnknown = true;
@@ -493,19 +523,27 @@ namespace IGBoost {
 					}
 				}
 				else if (_dist[i] == ElementScaleExtend) {
-					return ImVec2(ElementScaleExtend, -1);
+					hasExtend = true;
+				}
+				if (tempSize.y >= 0.0) {
+					maxHeight == max(tempSize.y, maxHeight);
 				}
 			}
-			if ((hasFit) && (!hasUnknown)) { return ImVec2(fitReqWidth, -1); }
-			return ImVec2(-1, -1);
+			if (hasExtend) {
+				return ImVec2(ElementScaleExtend, maxHeight);
+			}
+			if ((hasFit) && (!hasUnknown)) { return ImVec2(fitReqWidth, maxHeight); }
+			return ImVec2(ElementScaleUnknown, ElementScaleUnknown);
 		}
 
-		virtual void render(const ImVec2 &avaliableRect = ImVec2(-1, -1)) override {
+		virtual void render(const ImVec2 &avaliableRect) override {
 
 			bool hasFit = false, hasExtend = false;
 			float fitReqWidth = 0.0;
 			float extendWidth = 0.0;
 			float totalScales = 0.0;
+
+			float actual_av_width = avaliableRect.x == -1 ? ImGui::GetContentRegionAvail().x : avaliableRect.x;
 
 			for (unsigned int i = 0; i < _dist.size(); i++) {
 				if (_dist[i] >= 0) {
@@ -513,7 +551,7 @@ namespace IGBoost {
 				}
 				else if (_dist[i] == ElementScaleFit) {
 					hasFit = true;
-					float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
+					float temp_itemwidth = _children[i]->estimateSize(ImVec2(actual_av_width, avaliableRect.y)).x;
 					if (temp_itemwidth < 0) {
 						fitReqWidth += FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 					}
@@ -529,7 +567,7 @@ namespace IGBoost {
 				}
 			}
 
-			float actual_av_width = avaliableRect.x == -1 ? ImGui::GetContentRegionAvail().x : avaliableRect.x;
+			
 
 			if (hasExtend) {
 				// re-ask every item
@@ -537,7 +575,7 @@ namespace IGBoost {
 				bool extendServed = false;
 				for (unsigned int i = 0; i < _dist.size(); i++) {
 					if ((_dist[i] >= 0) || (_dist[i] == ElementScaleFit) || (extendServed)) {
-						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
+						float temp_itemwidth = _children[i]->estimateSize(ImVec2(actual_av_width, avaliableRect.y)).x;
 						neededWidth += temp_itemwidth < 0 ? FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK :
 							min(temp_itemwidth, actual_av_width);
 					}
@@ -562,7 +600,7 @@ namespace IGBoost {
 					float thisWidth = 200;
 
 					if ((_dist[i] >= 1) || (_dist[i] == ElementScaleFit) || (extendServed)) {
-						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
+						float temp_itemwidth = _children[i]->estimateSize(ImVec2(actual_av_width, avaliableRect.y)).x;
 						thisWidth = temp_itemwidth < 0 ? 10 : min(temp_itemwidth, actual_av_width);
 					}
 					else if (!extendServed) {
@@ -583,7 +621,7 @@ namespace IGBoost {
 					//const RBaseObject *c = _children[i];
 					float thisWidth = 200;
 					if (_dist[i] == ElementScaleFit) {
-						float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
+						float temp_itemwidth = _children[i]->estimateSize(ImVec2(actual_av_width, avaliableRect.y)).x;
 						if (temp_itemwidth < 0) {
 							temp_itemwidth = FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 						}
