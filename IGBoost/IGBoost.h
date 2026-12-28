@@ -392,7 +392,7 @@ namespace IGBoost {
 			}
 
 			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, _rectDecorator.borderSize);
-			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(1727698438), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
+			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(ImGui::GetColorU32(ImGuiCol_FrameBg)), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
 
 			ImGui::PopStyleVar(1);
 			if (_child) {
