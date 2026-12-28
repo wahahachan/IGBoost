@@ -510,16 +510,16 @@ namespace IGBoost {
 				}
 				else if (_dist[i] == ElementScaleUnknown) {
 					// this should not happen
-					hasUnknown = true;
+					IM_ASSERT_USER_ERROR(0, "ElementScaleUnknown cannot be used in distribution policy.");
+					//hasUnknown = true;
 				}
 				else if (_dist[i] == ElementScaleFit) {
 					hasFit = true;
-					float temp_itemwidth = _children[i]->estimateSize(avaliableRect).x;
-					if (temp_itemwidth < 0) {
+					if (tempSize.x < 0) {
 						fitReqWidth += FIT_ELEMENT_UNKNOWN_SIZE_FALLBACK;
 					}
 					else {
-						fitReqWidth += temp_itemwidth;
+						fitReqWidth += tempSize.x;
 					}
 				}
 				else if (_dist[i] == ElementScaleExtend) {
@@ -530,10 +530,18 @@ namespace IGBoost {
 				}
 			}
 			if (hasExtend) {
+				if (avaliableRect.x >= 0) {
+					return ImVec2(avaliableRect.x, maxHeight);
+				}
 				return ImVec2(ElementScaleExtend, maxHeight);
 			}
 			if ((hasFit) && (!hasUnknown)) { return ImVec2(fitReqWidth, maxHeight); }
-			return ImVec2(ElementScaleUnknown, ElementScaleUnknown);
+			
+			// if ((hasFit) && (hasUnknown)) or (hasUnknown)
+			if (avaliableRect.x >= 0) {
+				return ImVec2(avaliableRect.x, maxHeight);
+			}
+			return ImVec2(ElementScaleUnknown, maxHeight);
 		}
 
 		virtual void render(const ImVec2 &avaliableRect) override {
@@ -564,6 +572,9 @@ namespace IGBoost {
 						//bloom
 					}
 					hasExtend = true;
+				}
+				else if (_dist[i] == ElementScaleUnknown) {
+					IM_ASSERT_USER_ERROR(0, "ElementScaleUnknown cannot be used in distribution policy.");
 				}
 			}
 
