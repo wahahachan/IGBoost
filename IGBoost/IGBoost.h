@@ -416,22 +416,22 @@ namespace IGBoost {
 				ImVec2 bb = clipEnd - clipStart;
 				if (_childHAlign == HorizontalAlignment::Center) {
 					if (childSize.x >= 0.0f) {
-						childPosShift.x = ImTrunc((bb.x - childSize.x) / 2.0);
+						childPosShift.x = ImTrunc( ImMax(bb.x - childSize.x, 0.0f) / 2.0);
 					}
 				}
 				else if (_childHAlign == HorizontalAlignment::Right) {
 					if (childSize.x >= 0.0f) {
-						childPosShift.x = (bb.x - childSize.x);
+						childPosShift.x = ImMax(bb.x - childSize.x, 0.0f);
 					}
 				}
 				if (_childVAlign == VerticalAlignment::Center) {
 					if (childSize.y >= 0.0f) {
-						childPosShift.y = ImTrunc((bb.y - childSize.y) / 2.0);
+						childPosShift.y = ImTrunc( ImMax(bb.y - childSize.y, 0.0f) / 2.0);
 					}
 				}
 				else if (_childVAlign == VerticalAlignment::Bottom) {
 					if (childSize.y >= 0.0f) {
-						childPosShift.y = (bb.y - childSize.y);
+						childPosShift.y = ImMax(bb.y - childSize.y, 0.0f);
 					}
 				}
 				
