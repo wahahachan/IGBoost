@@ -62,6 +62,40 @@ namespace IGBoost {
 		inline float left() const { return w; }
 	};
 
+	struct TextDecorator {
+		std::optional<ImVec4> color;
+		std::optional<ImVec4> disabledColor;
+		HorizontalAlignment hAlign = HorizontalAlignment::Left;
+		VerticalAlignment vBaselineAlign = VerticalAlignment::Top;
+		bool disabled = false;
+		bool wrapEnabled = false;
+		unsigned int wrapMaxNumLine = 0;		// 0 represent no limit
+
+		TextDecorator& setColor(std::optional<ImVec4> _color = nullopt,
+			std::optional<ImVec4> _disabledColor = nullopt) {
+			color = _color;
+			disabledColor = _disabledColor;
+			return *this;
+		}
+		TextDecorator& setHorizontalAlignment(HorizontalAlignment _hAlign = HorizontalAlignment::Left) {
+			hAlign = _hAlign;
+			return *this;
+		}
+		TextDecorator& setBaselineVerticalAlignment(VerticalAlignment _vBaselineAlign = VerticalAlignment::Top) {
+			vBaselineAlign = _vBaselineAlign;
+			return *this;
+		}
+		TextDecorator& setDisabled(bool _disabled = true) {
+			disabled = _disabled;
+			return *this;
+		}
+		TextDecorator& setWrapEnabled(bool _wrapEnabled = true, unsigned int _wrapMaxNumLine = 0) {
+			wrapEnabled = _wrapEnabled;
+			wrapMaxNumLine = _wrapMaxNumLine;
+			return *this;
+		}
+	};
+
 	struct RectDecorator {
 		std::optional<ImU32> bgColor;
 		float borderSize = 0.0f;
@@ -317,6 +351,141 @@ namespace IGBoost {
 	
 	};
 
+	void _custRenderText(const char *pBegin, int length, const ImVec2 &avaliableRect,
+		bool wrapEnabled , unsigned int maxLines , float hAlignment );
+
+	class Text : public RObject<Text> {
+		friend class RObject<Text>;
+		string _label;
+		ImFont* _font;
+		float _font_size_base;
+		TextDecorator _textDecorator;
+
+	public:
+		Text() = default;
+		Text(string label, ImFont *font = nullptr, float font_size_base = 0.0,
+			TextDecorator textDecorator = TextDecorator()) : _label(label),
+			_font(font), _font_size_base(font_size_base), _textDecorator(textDecorator)
+		{}
+		virtual ~Text() = default;
+
+		virtual inline ImVec2 estimateSize(const ImVec2 &avaliableRect = ImVec2(-1, -1)) const override {
+			// This function returns basic rendered size, excluding vBaselineAlign as this subjects
+			// to other elements in the same line
+			
+			if ((_textDecorator.wrapEnabled) && (avaliableRect.x == -1)) {
+				IM_ASSERT_USER_ERROR(0, "Cannot estimate the size of wrapped text without a boundary.");
+				return ImVec2(-1, -1);
+			}
+
+			ImVec2 s(0, 0);
+			if ((!_textDecorator.wrapEnabled) || (_textDecorator.wrapMaxNumLine == 1)) {
+				const ImGuiContext& g = *GImGui;
+				ImGuiWindow* window = g.CurrentWindow;
+				float fSize = _font_size_base > 0.0 ? _font_size_base : g.FontSizeBase;
+				fSize *= g.Style.FontScaleMain;
+				fSize *= g.Style.FontScaleDpi;
+
+				if (window != NULL)
+					fSize *= window->FontWindowScale;
+
+				s.y = fSize;
+			}
+			else {
+				ImGui::PushFont(_font, _font_size_base);
+				ImGuiWindow* window = ImGui::GetCurrentWindow();
+				const ImGuiContext& g = *GImGui;
+				ImFont* font = g.Font;
+				const float fSize = g.FontSize;
+				
+				ImVec2 textSizeEst = font->CalcTextSizeA(fSize, FLT_MAX, avaliableRect.x, _label.c_str(), _label.c_str() + _label.length(), NULL);
+				textSizeEst.x = ImCeilFast(textSizeEst.x);
+				unsigned int numLinesEst = ImRound64(textSizeEst.y / fSize);
+
+				if ((_textDecorator.wrapMaxNumLine != 0) && (_textDecorator.wrapMaxNumLine < numLinesEst)) {
+					numLinesEst = _textDecorator.wrapMaxNumLine;
+				}
+				ImGui::PopFont();
+				s.y = numLinesEst *fSize;
+				s.x = textSizeEst.x;
+			}
+
+			if (_textDecorator.hAlign != HorizontalAlignment::Left) {
+				s.x = avaliableRect.x;
+			}
+			return s;
+		}
+		virtual void render(const ImVec2 &avaliableRect = ImVec2(-1, -1)) override {
+			ImGuiWindow* window = ImGui::GetCurrentWindow();
+			const ImGuiContext& g = *GImGui;
+			ImGui::PushFont(_font, _font_size_base);
+			std::optional<ImVec4> tmpColor = _textDecorator.color;
+			if (_textDecorator.disabled) {
+				tmpColor = _textDecorator.disabledColor.value_or(g.Style.Colors[ImGuiCol_TextDisabled]);
+			}
+			if (tmpColor.has_value()) {
+				ImGui::PushStyleColor(ImGuiCol_Text, tmpColor.value());
+			}
+			
+			float halignment = 0.0;
+			switch (_textDecorator.hAlign) {
+			case HorizontalAlignment::Center:
+				halignment = 0.5f;
+				break;
+			case HorizontalAlignment::Right:
+				halignment = 1.0f;
+				break;
+			default:
+				break;
+			}
+			
+			
+			if (_textDecorator.vBaselineAlign == VerticalAlignment::Center) {
+				float tmpHeight = _textDecorator.wrapEnabled ? estimateSize(avaliableRect).y : g.FontSize;
+				window->DC.CurrLineSize.y = ImMax(window->DC.CurrLineSize.y, g.FontSize);
+				window->DC.CurrLineTextBaseOffset = ImMax(window->DC.CurrLineTextBaseOffset, (window->DC.CurrLineSize.y - tmpHeight) / 2);
+			}
+			
+			else if (_textDecorator.vBaselineAlign == VerticalAlignment::Bottom) {
+				float tmpHeight = _textDecorator.wrapEnabled ? estimateSize(avaliableRect).y : g.FontSize;
+				window->DC.CurrLineSize.y = ImMax(window->DC.CurrLineSize.y, g.FontSize);
+				window->DC.CurrLineTextBaseOffset = ImMax(window->DC.CurrLineTextBaseOffset, (window->DC.CurrLineSize.y - tmpHeight));
+			}
+			else {
+				window->DC.CurrLineSize.y = ImMax(window->DC.CurrLineSize.y, g.FontSize);
+			}
+			
+			if (_textDecorator.wrapEnabled) {
+				_custRenderText(_label.c_str(), _label.length(), avaliableRect, true, _textDecorator.wrapMaxNumLine , halignment);
+			}
+			else {
+				ImGui::TextAligned(halignment, avaliableRect.x, "%s", _label.c_str());
+			}
+			//ImGui::Text("%s", _label.c_str());
+			if (tmpColor.has_value()) {
+				ImGui::PopStyleColor();
+			}
+			ImGui::PopFont();
+		}
+
+		virtual Text& updateLabel(const char *fmt, ...) {
+			va_list args;
+			va_start(args, fmt);
+			va_list dup; 
+			va_copy(dup, args);
+			int size_s = std::vsnprintf(nullptr, 0, fmt, args);
+			va_end(args);
+			_label.resize(size_s);
+			std::vsnprintf(const_cast<char *>(_label.c_str()), size_s+1, fmt, dup);
+			va_end(dup);
+			return *this;
+		}
+		
+		TextDecorator& textDecorator() {
+			return _textDecorator;
+		}
+
+	};
 
 	void _custRenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, float border_size = 0.0f, float rounding = 0.0f, ImU32 border_color = 0);
 
@@ -392,7 +561,7 @@ namespace IGBoost {
 			}
 
 			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, _rectDecorator.borderSize);
-			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(ImGui::GetColorU32(ImGuiCol_FrameBg)), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
+			IGBoost::_custRenderFrame(pos, posEnd, _rectDecorator.bgColor.value_or(ImGui::GetColorU32(ImGuiCol_DragDropTargetBg)), _rectDecorator.borderSize, _rectDecorator.rounding, borderColor);
 
 			ImGui::PopStyleVar(1);
 			if (_child) {
